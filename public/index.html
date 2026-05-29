@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EC2 Playground & Deployment Guide</title>
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Lucide Icons for clean dashboard visual markers -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+
+    <div class="app-container">
+      <!-- Header -->
+      <header class="app-header">
+        <div class="header-logo">
+          <div class="logo-icon">
+            <i data-lucide="cloud"></i>
+          </div>
+          <div>
+            <h1>EC2 <span class="accent-text">Playground</span></h1>
+            <p class="subtitle">
+              Interactive server monitor & AWS learning platform
+            </p>
+          </div>
+        </div>
+        <div class="header-badge" id="env-badge">
+          <span class="pulse-indicator"></span>
+          <span id="env-badge-text">Detecting environment...</span>
+        </div>
+      </header>
+
+      <!-- Main Grid -->
+      <main class="dashboard-grid">
+        <!-- Left Column: Metrics & Controls -->
+        <div class="dashboard-col left-col">
+          <!-- Live Metrics Card -->
+          <section class="card glass-card metrics-card">
+            <div class="card-header">
+              <div class="card-title">
+                <i data-lucide="activity"></i>
+                <h2>Server Health</h2>
+              </div>
+              <button
+                class="btn btn-icon"
+                id="refresh-metrics-btn"
+                title="Refresh diagnostics"
+              >
+                <i data-lucide="rotate-cw"></i>
+              </button>
+            </div>
+
+            <div class="gauges-container">
+              <!-- CPU Gauge -->
+              <div class="gauge-wrapper">
+                <div class="gauge-ring" id="cpu-ring">
+                  <svg>
+                    <circle cx="70" cy="70" r="60"></circle>
+                    <circle
+                      cx="70"
+                      cy="70"
+                      r="60"
+                      class="progress-circle"
+                      id="cpu-progress"
+                    ></circle>
+                  </svg>
+                  <div class="gauge-value"><span id="cpu-val">0</span>%</div>
+                </div>
+                <span class="gauge-label">CPU Usage</span>
+              </div>
+
+              <!-- Memory Gauge -->
+              <div class="gauge-wrapper">
+                <div class="gauge-ring" id="mem-ring">
+                  <svg>
+                    <circle cx="70" cy="70" r="60"></circle>
+                    <circle
+                      cx="70"
+                      cy="70"
+                      r="60"
+                      class="progress-circle"
+                      id="mem-progress"
+                    ></circle>
+                  </svg>
+                  <div class="gauge-value"><span id="mem-val">0</span>%</div>
+                </div>
+                <span class="gauge-label">Memory Usage</span>
+              </div>
+            </div>
+
+            <div class="stats-list">
+              <div class="stat-item">
+                <span class="stat-label">Memory Details</span>
+                <span class="stat-val" id="mem-details">0 GB / 0 GB</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">Uptime</span>
+                <span class="stat-val" id="system-uptime">00:00:00</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">OS Platform</span>
+                <span class="stat-val" id="system-os">Loading...</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- EC2 Instance Metadata Card -->
+          <section class="card glass-card metadata-card">
+            <div class="card-header">
+              <div class="card-title">
+                <i data-lucide="server"></i>
+                <h2>AWS Metadata (IMDSv2)</h2>
+              </div>
+              <span
+                class="info-tooltip"
+                title="AWS EC2 Instance Metadata Service provides data about your running instance. Works only inside EC2."
+              >
+                <i data-lucide="help-circle"></i>
+              </span>
+            </div>
+
+            <div id="ec2-unreachable-msg" class="info-alert">
+              <i data-lucide="info"></i>
+              <p>
+                <strong>Running locally or metadata unreachable.</strong> Once
+                deployed to an EC2 instance, this panel will automatically
+                display live AWS metadata fetched securely via IMDSv2.
+              </p>
+            </div>
+
+            <div class="stats-list metadata-list hidden" id="metadata-list">
+              <div class="stat-item">
+                <span class="stat-label">Instance ID</span>
+                <span class="stat-val highlight-val" id="meta-instance-id"
+                  >N/A</span
+                >
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">Instance Type</span>
+                <span class="stat-val" id="meta-instance-type">N/A</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">Availability Zone</span>
+                <span class="stat-val" id="meta-az">N/A</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">Public IPv4</span>
+                <span class="stat-val copyable" id="meta-public-ip">N/A</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">Private IPv4</span>
+                <span class="stat-val" id="meta-private-ip">N/A</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- CPU Stress Test Card -->
+          <section class="card glass-card stress-card" id="stress-card-elem">
+            <div class="card-header">
+              <div class="card-title">
+                <i data-lucide="zap"></i>
+                <h2>EC2 CPU Stress Tester</h2>
+              </div>
+            </div>
+            <p class="card-desc">
+              Simulate workload to test auto-scaling groups, monitor CPU alerts,
+              or watch this dashboard scale.
+            </p>
+
+            <div class="stress-controls">
+              <div class="slider-group">
+                <div class="slider-labels">
+                  <span class="label">Duration</span>
+                  <span class="slider-value"
+                    ><span id="duration-val">10</span> seconds</span
+                  >
+                </div>
+                <input
+                  type="range"
+                  id="stress-duration"
+                  min="5"
+                  max="30"
+                  value="10"
+                  step="5"
+                  class="range-slider"
+                />
+              </div>
+
+              <div class="action-buttons">
+                <button class="btn btn-primary" id="start-stress-btn">
+                  <i data-lucide="play"></i> Trigger Load
+                </button>
+                <button class="btn btn-danger hidden" id="stop-stress-btn">
+                  <i data-lucide="square"></i> Stop Stress
+                </button>
+              </div>
+            </div>
+
+            <div class="stress-status hidden" id="stress-status-panel">
+              <div class="stress-spinner-wrapper">
+                <div class="stress-spinner"></div>
+                <span
+                  >Stress testing backend... (<span id="stress-countdown"
+                    >10</span
+                  >s left)</span
+                >
+              </div>
+            </div>
+          </section>
+
+          <!-- Environment Config Card -->
+          <section class="card glass-card env-card">
+            <div class="card-header">
+              <div class="card-title">
+                <i data-lucide="sliders"></i>
+                <h2>Environment Variables</h2>
+              </div>
+            </div>
+            <p class="card-desc">
+              Environment configurations configured on the instance (prefixes:
+              <code>APP_</code>, <code>EC2_</code>, <code>NODE_</code>).
+            </p>
+            <div class="env-vars-container" id="env-vars-list">
+              <!-- Dynamic Environment Variables -->
+              <div class="empty-env">No custom env vars detected.</div>
+            </div>
+            <div class="env-help">
+              <i data-lucide="help-circle"></i>
+              <span
+                >Set custom environment variables on your EC2 system to
+                customize application behavior dynamically.</span
+              >
+            </div>
+          </section>
+        </div>
+
+        <!-- Right Column: Interactive deployment guide -->
+        <div class="dashboard-col right-col">
+          <section class="card glass-card guide-card">
+            <div class="card-header">
+              <div class="card-title">
+                <i data-lucide="book-open"></i>
+                <h2>AWS EC2 Deployment Walkthrough</h2>
+              </div>
+            </div>
+            <p class="card-desc text-muted">
+              A step-by-step masterclass on launching an instance, configuring
+              process managers, and proxying HTTP traffic with Nginx and SSL.
+            </p>
+
+            <!-- Guide Stepper Navigation -->
+            <div class="guide-stepper">
+              <button class="step-btn active" data-step="1">
+                <span class="step-num">1</span>
+                <span class="step-title">Provision</span>
+              </button>
+              <button class="step-btn" data-step="2">
+                <span class="step-num">2</span>
+                <span class="step-title">Connect</span>
+              </button>
+              <button class="step-btn" data-step="3">
+                <span class="step-num">3</span>
+                <span class="step-title">Install</span>
+              </button>
+              <button class="step-btn" data-step="4">
+                <span class="step-num">4</span>
+                <span class="step-title">PM2</span>
+              </button>
+              <button class="step-btn" data-step="5">
+                <span class="step-num">5</span>
+                <span class="step-title">Nginx</span>
+              </button>
+              <button class="step-btn" data-step="6">
+                <span class="step-num">6</span>
+                <span class="step-title">SSL</span>
+              </button>
+            </div>
+
+            <!-- Guide Contents -->
+            <div class="guide-content-wrapper">
+              <!-- Step 1 Content -->
+              <div class="guide-step-panel active" id="step-1-content">
+                <h3>Step 1: Launch your EC2 Instance</h3>
+                <p>
+                  Create a virtual server in the AWS Cloud to host this
+                  application. Here are the optimal configurations:
+                </p>
+
+                <div class="guide-checklist">
+                  <div class="checklist-item">
+                    <i data-lucide="check-circle-2" class="checked-icon"></i>
+                    <div>
+                      <strong>Select AMI (Amazon Machine Image):</strong> Select
+                      <strong>Ubuntu Server 24.04 LTS</strong> or 22.04 LTS
+                      (64-bit x86). It is developer-friendly and fully
+                      compatible with modern Node.js versions.
+                    </div>
+                  </div>
+                  <div class="checklist-item">
+                    <i data-lucide="check-circle-2" class="checked-icon"></i>
+                    <div>
+                      <strong>Choose Instance Type:</strong> Select
+                      <strong>t3.micro</strong> (or <strong>t2.micro</strong> if
+                      t3 is not available). These are
+                      <strong>Free Tier eligible</strong>, which gives you 750
+                      free hours monthly!
+                    </div>
+                  </div>
+                  <div class="checklist-item">
+                    <i data-lucide="check-circle-2" class="checked-icon"></i>
+                    <div>
+                      <strong>Key Pair (SSH Login):</strong> Click
+                      <em>Create new key pair</em>. Choose
+                      <strong>RSA</strong> and <strong>.pem</strong> format.
+                      Download and save this file securely. You will not be able
+                      to download it again!
+                    </div>
+                  </div>
+                  <div class="checklist-item">
+                    <i data-lucide="check-circle-2" class="checked-icon"></i>
+                    <div>
+                      <strong>Network Settings (Security Group):</strong>
+                      Configure firewall rules to allow traffic:
+                      <ul>
+                        <li>
+                          <strong>SSH (Port 22):</strong> Allow from your IP
+                          (Security best-practice).
+                        </li>
+                        <li>
+                          <strong>HTTP (Port 80):</strong> Allow from anywhere
+                          (0.0.0.0/0).
+                        </li>
+                        <li>
+                          <strong>HTTPS (Port 443):</strong> Allow from anywhere
+                          (0.0.0.0/0).
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="tip-box">
+                  <i data-lucide="lightbulb" class="tip-icon"></i>
+                  <p>
+                    Do NOT open port 3000 directly to the public web in security
+                    groups. Instead, keep port 3000 protected and use Nginx on
+                    port 80/443 to securely route traffic to your Node app. This
+                    is the industry-standard design.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Step 2 Content -->
+              <div class="guide-step-panel" id="step-2-content">
+                <h3>Step 2: Connect to your EC2 via SSH</h3>
+                <p>
+                  Connect securely to your running server from your computer's
+                  terminal. Use the downloaded <code>.pem</code> file.
+                </p>
+
+                <div class="code-guide-step">
+                  <span class="code-comment"
+                    ># 1. Navigate to the folder containing your key pair pem
+                    file</span
+                  >
+                  <pre><code>cd ~/Downloads</code></pre>
+
+                  <span class="code-comment"
+                    ># 2. Update permissions so key is not publicly viewable
+                    (Required by SSH)</span
+                  >
+                  <pre><code>chmod 400 your-key-pair.pem</code></pre>
+
+                  <span class="code-comment"
+                    ># 3. Establish the secure SSH connection</span
+                  >
+                  <span class="code-comment"
+                    ># (Replace &lt;public-ip&gt; with your EC2 Public IP
+                    address shown in AWS console)</span
+                  >
+                  <pre><code>ssh -i "your-key-pair.pem" ubuntu@&lt;your-ec2-public-ip&gt;</code></pre>
+                </div>
+
+                <div class="tip-box info-box">
+                  <i data-lucide="shield-check" class="tip-icon"></i>
+                  <p>
+                    <strong>Troubleshooting SSH:</strong> If connection times
+                    out, verify your Security Group includes an inbound rule for
+                    <strong>SSH (Port 22)</strong> set to your current IP or "My
+                    IP".
+                  </p>
+                </div>
+              </div>
+
+              <!-- Step 3 Content -->
+              <div class="guide-step-panel" id="step-3-content">
+                <h3>Step 3: Install Node.js & Set Up Code</h3>
+                <p>
+                  Once inside your EC2 terminal, install the dependencies,
+                  install Node.js via NVM (Node Version Manager), and download
+                  your codebase.
+                </p>
+
+                <div class="code-guide-step">
+                  <span class="code-comment"
+                    ># 1. Update system package repository list</span
+                  >
+                  <pre><code>sudo apt update && sudo apt upgrade -y</code></pre>
+
+                  <span class="code-comment"
+                    ># 2. Install Node Version Manager (NVM)</span
+                  >
+                  <pre><code>curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
+source ~/.bashrc</code></pre>
+
+                  <span class="code-comment"
+                    ># 3. Install and use the latest Long-Term Support (LTS)
+                    Node version</span
+                  >
+                  <pre><code>nvm install --lts
+node -v  # Verify installation (should show v20.x or v22.x)</code></pre>
+
+                  <span class="code-comment"
+                    ># 4. Clone your git repository containing this
+                    application</span
+                  >
+                  <pre><code>git clone https://github.com/&lt;your-username&gt;/&lt;your-repo-name&gt;.git
+cd &lt;your-repo-name&gt;</code></pre>
+
+                  <span class="code-comment"
+                    ># 5. Install production dependencies</span
+                  >
+                  <pre><code>npm install --omit=dev</code></pre>
+                </div>
+              </div>
+
+              <!-- Step 4 Content -->
+              <div class="guide-step-panel" id="step-4-content">
+                <h3>Step 4: Keep App Alive with PM2</h3>
+                <p>
+                  Running <code>node index.js</code> stops working if you close
+                  your SSH terminal. Use <strong>PM2</strong> (Process Manager
+                  2) to keep your Node service running permanently in the
+                  background and auto-restart on system reboots.
+                </p>
+
+                <div class="code-guide-step">
+                  <span class="code-comment"
+                    ># 1. Install PM2 process manager globally</span
+                  >
+                  <pre><code>sudo npm install pm2 -g</code></pre>
+
+                  <span class="code-comment"
+                    ># 2. Start your application daemonized with custom
+                    environment variables</span
+                  >
+                  <pre><code>PORT=3000 APP_ENV=production pm2 start index.js --name "ec2-demo"</code></pre>
+
+                  <span class="code-comment"
+                    ># 3. Set up PM2 to auto-start on EC2 system reboots</span
+                  >
+                  <pre><code>pm2 startup systemd</code></pre>
+                  <span class="code-comment"
+                    ># Copy & paste the command generated in the terminal output
+                    of the startup command!</span
+                  >
+
+                  <span class="code-comment"
+                    ># 4. Save your active process list state</span
+                  >
+                  <pre><code>pm2 save</code></pre>
+
+                  <span class="code-comment"
+                    ># 5. Helpful Commands to inspect processes</span
+                  >
+                  <pre><code>pm2 status          # List running processes
+pm2 logs ec2-demo   # View real-time logs
+pm2 restart ec2-demo # Restart app</code></pre>
+                </div>
+              </div>
+
+              <!-- Step 5 Content -->
+              <div class="guide-step-panel" id="step-5-content">
+                <h3>Step 5: Install and Configure Nginx</h3>
+                <p>
+                  Nginx is a lightning-fast reverse proxy that handles incoming
+                  traffic on port 80 (HTTP) and forwards it to port 3000 where
+                  your Express app is listening.
+                </p>
+
+                <div class="code-guide-step">
+                  <span class="code-comment"
+                    ># 1. Install Nginx web server</span
+                  >
+                  <pre><code>sudo apt install nginx -y</code></pre>
+
+                  <span class="code-comment"
+                    ># 2. Create an Nginx configuration file for your app</span
+                  >
+                  <pre><code>sudo nano /etc/nginx/sites-available/node-demo</code></pre>
+                </div>
+
+                <p class="step-inline-header">
+                  Paste the following configuration inside the file (replace
+                  <code>your_domain.com</code> with your domain name or EC2
+                  Public DNS, or leave it as <code>_</code> if testing via IP):
+                </p>
+
+                <div class="code-guide-step">
+                  <pre><code>server {
+    listen 80;
+    server_name your_domain.com www.your_domain.com;
+
+    location / {
+        proxy_pass http://localhost:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_cache_bypass $http_upgrade;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}</code></pre>
+                </div>
+
+                <div class="code-guide-step">
+                  <span class="code-comment"
+                    ># 3. Enable the configuration and test it</span
+                  >
+                  <pre><code>sudo ln -s /etc/nginx/sites-available/node-demo /etc/nginx/sites-enabled/
+sudo rm /etc/nginx/sites-enabled/default # Remove default greeting page
+sudo nginx -t  # Test configuration syntax</code></pre>
+
+                  <span class="code-comment"
+                    ># 4. Restart Nginx to load changes</span
+                  >
+                  <pre><code>sudo systemctl restart nginx</code></pre>
+                </div>
+              </div>
+
+              <!-- Step 6 Content -->
+              <div class="guide-step-panel" id="step-6-content">
+                <h3>Step 6: Secure Traffic with SSL</h3>
+                <p>
+                  Secure your app with HTTPS for free using
+                  <strong>Let's Encrypt</strong> and <strong>Certbot</strong>.
+                  You need a custom domain pointing to your EC2 IP (using an A
+                  Record in GoDaddy, Namecheap, Route53, etc.) for this to work.
+                </p>
+
+                <div class="code-guide-step">
+                  <span class="code-comment"
+                    ># 1. Install snapd (pre-installed on modern Ubuntu)</span
+                  >
+                  <pre><code>sudo snap install core; sudo snap refresh core</code></pre>
+
+                  <span class="code-comment"
+                    ># 2. Install Certbot tool via Snap</span
+                  >
+                  <pre><code>sudo snap install --classic certbot
+sudo ln -s /snap/bin/certbot /usr/bin/certbot</code></pre>
+
+                  <span class="code-comment"
+                    ># 3. Automatically get SSL certificate and configure
+                    Nginx</span
+                  >
+                  <pre><code>sudo certbot --nginx -d your_domain.com -d www.your_domain.com</code></pre>
+                  <span class="code-comment"
+                    ># Follow the on-screen prompts. Certbot handles everything
+                    and auto-renews!</span
+                  >
+                </div>
+
+                <div class="tip-box success-box">
+                  <i data-lucide="check-circle" class="tip-icon"></i>
+                  <p>
+                    <strong>Congratulations!</strong> Your Node app is now
+                    production-grade, running in the background, proxying
+                    traffic securely via Nginx, and protected with a free SSL
+                    certificate.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Walkthrough Navigation Footer -->
+            <div class="guide-footer">
+              <button class="btn btn-secondary" id="prev-step-btn" disabled>
+                <i data-lucide="arrow-left"></i> Previous Step
+              </button>
+              <button class="btn btn-primary" id="next-step-btn">
+                Next Step <i data-lucide="arrow-right"></i>
+              </button>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- Footer -->
+      <footer class="app-footer-bar">
+        <p>
+          Node-EC2 Learning App &bull; Built with Express & Vanilla CSS &bull;
+          2026
+        </p>
+      </footer>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
